@@ -287,6 +287,8 @@ window.ESJ = window.ESJ || {};
     /* แสดงเฉพาะงานที่ห้องนี้มีผลตรวจแล้ว (รวมงานที่ห้องนี้ทำล่วงหน้า) · งานที่ถึงสัปดาห์แล้วแต่ยังไม่มีผลตรวจ บอกไว้ใต้แถบความคืบหน้า */
     var sc = scannedIn(r), shown = C.tasks.filter(function (t) { return sc[t.code]; });
     var waiting = C.tasks.filter(function (t) { return !sc[t.code] && weekOf(t.code) <= asOf; });
+    /* คะแนนกลางภาคแสดงเมื่อห้องนี้มีคะแนนขึ้นเว็บแล้ว ไม่ต้องรอ asOfWeek (22 ธ.ค. 2569) */
+    var hasMid = asOf >= 9 || list.some(function (st) { return st.mid; }), midAt = S && S.midUpdated && S.midUpdated[r];
     var shownCodes = shown.map(function (t) { return t.code; });
     var A = list.map(function (st) { return { st: st, a: analyse(st, r) }; });
     var allDone = A.filter(function (x) { return !x.a.missN && !x.a.nowOpen; }).length;
@@ -330,7 +332,7 @@ window.ESJ = window.ESJ || {};
       var p = list.length ? Math.round(ok * 100 / list.length) : 0, full = list.length && ok === list.length;
       h += '<div class="mbar' + (weekOf(t.code) >= asOf ? " now" : "") + (full ? " full" : "") + '"><div class="row"><b>' + t.code + "</b><span>" + (full ? "ครบทั้งทีม" : ok + "/" + list.length) + '</span></div><div class="bar"><i style="width:' + p + '%"></i></div></div>';
     });
-    if (shown.length && list.length && list[0].mid !== undefined && asOf >= 9) {
+    if (shown.length && list.length && list[0].mid !== undefined && hasMid) {
       var took = list.filter(function (st) { return st.mid; }).length, p2 = Math.round(took * 100 / list.length);
       h += '<div class="mbar"><div class="row"><b>กลางภาค</b><span>สอบแล้ว ' + took + "/" + list.length + '</span></div><div class="bar"><i style="width:' + p2 + '%"></i></div></div>';
     }
@@ -347,7 +349,7 @@ window.ESJ = window.ESJ || {};
       (hasIntro ? '<th class="' + (asOf === 1 ? "cur" : "") + '">ลงทะเบียน</th>' : "") +
       chk.map(function (k) { return '<th class="' + (k.week === asOf ? "cur" : "") + '">' + k.code + "</th>"; }).join("") +
       shown.map(function (t) { return '<th class="' + (weekOf(t.code) >= asOf ? "cur" : "") + '">' + t.code + "</th>"; }).join("") +
-      (asOf >= 9 ? "<th>กลางภาค</th>" : "") + (introOnly ? "" : "<th>ส่งแล้ว</th><th>สถานะ</th>") + "</tr></thead><tbody id=\"rows\">";
+      (hasMid ? "<th>กลางภาค</th>" : "") + (introOnly ? "" : "<th>ส่งแล้ว</th><th>สถานะ</th>") + "</tr></thead><tbody id=\"rows\">";
     A.forEach(function (x) {
       var st = x.st, a = x.a;
       var miss = (hasIntro && !st.intro) || chk.some(function (k) { return !sent(st, k.code); });
@@ -359,7 +361,7 @@ window.ESJ = window.ESJ || {};
         var c = CELL[rw.state];
         h += '<td><span class="c ' + c[0] + '">' + c[1] + "</span></td>";
       });
-      if (asOf >= 9) h += "<td>" + (st.mid ? st.mid.best : '<span class="c miss">ยังไม่สอบ</span>') + "</td>";
+      if (hasMid) h += "<td>" + (st.mid ? st.mid.best : '<span class="c miss">ยังไม่สอบ</span>') + "</td>";
       if (introOnly) { h += "</tr>"; return; }
       h += '<td class="pct">' + a.pct + "%</td><td>" + (a.risk ? '<span class="risk">เสี่ยงติด ร</span>' : a.missN ? '<span class="c miss">ค้าง ' + a.missN + "</span>" : a.nowOpen ? '<span class="c now">กำลังทำ</span>' : '<span class="c ok">ครบ</span>') + "</td></tr>";
     });
@@ -367,6 +369,7 @@ window.ESJ = window.ESJ || {};
       '<div class="legend"><span><span class="c ok">ส่ง</span> ส่งแล้ว</span><span><span class="c miss">ค้าง</span> ยังไม่ส่ง</span><span><span class="c part">ไม่ครบ</span> ภารกิจปลายทางยังไม่ครบทุกส่วน</span><span><span class="c now">กำลังทำ</span> งานสัปดาห์นี้หรืองานล่าสุดของทีม ยังไม่ส่ง</span></div>' +
       (hasIntro ? '<p class="muted" style="font-size:14px">ช่อง ลงทะเบียน คือภารกิจ 00 ลงทะเบียนนักบิน (แบบสอบถามรู้จักนักเรียน) ไม่มีคะแนน แต่ขอให้ทุกคนส่ง ครูจะใช้ข้อมูลนี้ออกแบบการสอนให้เหมาะกับห้อง</p>' : "") +
       (chk.length ? '<p class="muted" style="font-size:14px">ช่อง ' + chk.map(function (k) { return k.code; }).join(" ") + " คือ " + chk.map(function (k) { return esc(k.title); }).join(" · ") + " ไม่มีคะแนน แต่ขึ้นสถานะส่งแล้วหรือยัง ตามใบงานที่ครูสแกนให้ผู้ช่วยตรวจ AI</p>" : "") +
+      (hasMid ? '<p class="muted" style="font-size:14px">ช่อง กลางภาค คือคะแนนสอบกลางภาคครั้งที่ได้สูงสุด เต็ม 20' + (midAt ? " ดึงจากระบบสอบเมื่อ " + esc(midAt) : "") + " สอบซ้ำได้ คะแนนที่ดีขึ้นจะแสดงเมื่อครูอัปเดตรอบถัดไป</p>" : "") +
       '<p class="muted" style="font-size:14px">ไม่มีการจัดอันดับ ตารางนี้ให้เพื่อนช่วยเตือนเพื่อนตามงาน ส่งย้อนหลังได้ทุกงานโดยไม่หักคะแนน</p>' + updatedNote() + "</section>";
     return h;
   }
